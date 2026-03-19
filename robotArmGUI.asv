@@ -1,0 +1,190 @@
+function varargout = robotArmGUI(varargin)
+% ROBOTARMGUI MATLAB code for robotArmGUI.fig
+%      ROBOTARMGUI, by itself, creates a new ROBOTARMGUI or raises the existing
+%      singleton*.
+%
+%      H = ROBOTARMGUI returns the handle to a new ROBOTARMGUI or the handle to
+%      the existing singleton*.
+%
+%      ROBOTARMGUI('CALLBACK',hObject,eventData,handles,...) calls the local
+%      function named CALLBACK in ROBOTARMGUI.M with the given input arguments.
+%
+%      ROBOTARMGUI('Property','Value',...) creates a new ROBOTARMGUI or raises the
+%      existing singleton*.  Starting from the left, property value pairs are
+%      applied to the GUI before robotArmGUI_OpeningFcn gets called.  An
+%      unrecognized property name or invalid value makes property application
+%      stop.  All inputs are passed to robotArmGUI_OpeningFcn via varargin.
+%
+% See also: GUIDE, GUIDATA, GUIHANDLES
+
+% Edit the above text to modify the response to help robotArmGUI
+
+% Last Modified by GUIDE v2.5 13-May-2025 20:03:19
+
+gui_Singleton = 1;
+gui_State = struct('gui_Name',       mfilename, ...
+                   'gui_Singleton',  gui_Singleton, ...
+                   'gui_OpeningFcn', @robotArmGUI_OpeningFcn, ...
+                   'gui_OutputFcn',  @robotArmGUI_OutputFcn, ...
+                   'gui_LayoutFcn',  [] , ...
+                   'gui_Callback',   []);
+if nargin && ischar(varargin{1})
+    gui_State.gui_Callback = str2func(varargin{1});
+end
+
+if nargout
+    [varargout{1:nargout}] = gui_mainfcn(gui_State, varargin{:});
+else
+    gui_mainfcn(gui_State, varargin{:});
+end
+
+% --- Executes just before robotArmGUI is made visible.
+function robotArmGUI_OpeningFcn(hObject, ~, handles, varargin)
+    handles.output = hObject;
+    
+    % Robot parameters
+    handles.L1 = 8;   % Base height (cm)
+    handles.L2 = 50;  % Shoulder to elbow (cm)
+    handles.L3 = 54;  % Elbow to wrist (cm)
+    handles.L4 = 25;  % Wrist to end-effector (cm)
+    
+    % Initialize sliders
+    initSliders(handles);
+    
+    % Set up 3D plot
+    axes(handles.axes1);
+    handles.robotPlot = plot3(0, 0, 0, '-o', 'LineWidth', 3, 'MarkerSize', 6);
+    xlabel('X (cm)'); ylabel('Y (cm)'); zlabel('Z (cm)');
+    title('6-DOF Robot Arm Simulation');
+    axis equal; grid on; view(3);
+    xlim([-100 100]); ylim([-100 100]); zlim([0 150]);
+    
+    guidata(hObject, handles);
+    updateRobotPlot(hObject);
+
+% --- Initialize slider ranges
+function initSliders(handles)
+    set(handles.slider1, 'Min', -180, 'Max', 180, 'Value', 0);  % ?? (±180°)
+    set(handles.slider2, 'Min', -180, 'Max', 180, 'Value', 0);  % ??
+    set(handles.slider3, 'Min', -180, 'Max', 180, 'Value', 0);  % ??
+    set(handles.slider4, 'Min', -180, 'Max', 180, 'Value', 0);  % ??
+    set(handles.slider5, 'Min', -360, 'Max', 360, 'Value', 0);  % ?? (360°)
+    set(handles.slider6, 'Min', -180, 'Max', 180, 'Value', 0);  % ??
+
+% --- Forward kinematics using D-H parameters
+function [T, joints] = forwardKinematics(theta, L)
+    theta = deg2rad(theta);
+    DH = [0,       pi/2,   L(1),   theta(1);
+          L(2),    0,      0,      theta(2);
+          L(3),    0,      0,      theta(3);
+          0,       pi/2,   0,      theta(4);
+          0,      -pi/2,   L(4),   theta(5);
+          0,       pi/2,   0,      theta(6)];
+    
+    T = eye(4);
+    joints = zeros(4, size(DH,1)+1);
+    joints(:,1) = [0; 0; 0; 1];
+    
+    for i = 1:size(DH,1)
+        a = DH(i,1); alpha = DH(i,2); d = DH(i,3); t = DH(i,4);
+        Ti = [cos(t), -sin(t)*cos(alpha),  sin(t)*sin(alpha), a*cos(t);
+              sin(t),  cos(t)*cos(alpha), -cos(t)*sin(alpha), a*sin(t);
+              0,       sin(alpha),         cos(alpha),         d;
+              0,       0,                  0,                  1];
+        T = T * Ti;
+        joints(:,i+1) = T * [0; 0; 0; 1];
+    end
+
+% --- Update robot plot
+function updateRobotPlot(hObject)
+    handles = guidata(hObject);
+    theta = zeros(1,6);
+    for i = 1:6
+        theta(i) = get(handles.(['slider' num2str(i)]), 'Value');
+    end
+    
+    [~, joints] = forwardKinematics(theta, [handles.L1, handles.L2, handles.L3, handles.L4]);
+    
+    set(handles.robotPlot, 'XData', joints(1,:), 'YData', joints(2,:), 'ZData', joints(3,:));
+    drawnow;
+
+% --- Outputs from this function are returned to the command line.
+function varargout = robotArmGUI_OutputFcn(~, ~, handles) 
+    varargout{1} = handles.output;
+
+% --- Slider callbacks (all identical)
+function slider1_Callback(hObject, ~, ~), updateRobotPlot(hObject);
+function slider2_Callback(hObject, ~, ~), updateRobotPlot(hObject);
+function slider3_Callback(hObject, ~, ~), updateRobotPlot(hObject);
+function slider4_Callback(hObject, ~, ~), updateRobotPlot(hObject);
+function slider5_Callback(hObject, ~, ~), updateRobotPlot(hObject);
+function slider6_Callback(hObject, ~, ~), updateRobotPlot(hObject);
+
+% --- Slider creation functions (auto-generated by GUIDE)
+function slider1_CreateFcn(hObject, ~, ~)
+    if isequal(get(hObject,'BackgroundColor'), get(0,'defaultUicontrolBackgroundColor'))
+        set(hObject,'BackgroundColor',[.9 .9 .9]);
+    end
+function slider2_CreateFcn(hObject, ~, ~)
+    if isequal(get(hObject,'BackgroundColor'), get(0,'defaultUicontrolBackgroundColor'))
+        set(hObject,'BackgroundColor',[.9 .9 .9]);
+    end
+function slider3_CreateFcn(hObject, ~, ~)
+    if isequal(get(hObject,'BackgroundColor'), get(0,'defaultUicontrolBackgroundColor'))
+        set(hObject,'BackgroundColor',[.9 .9 .9]);
+    end
+function slider4_CreateFcn(hObject, ~, ~)
+    if isequal(get(hObject,'BackgroundColor'), get(0,'defaultUicontrolBackgroundColor'))
+        set(hObject,'BackgroundColor',[.9 .9 .9]);
+    end
+function slider5_CreateFcn(hObject, ~, ~)
+    if isequal(get(hObject,'BackgroundColor'), get(0,'defaultUicontrolBackgroundColor'))
+        set(hObject,'BackgroundColor',[.9 .9 .9]);
+    end
+function slider6_CreateFcn(hObject, ~, ~)
+    if isequal(get(hObject,'BackgroundColor'), get(0,'defaultUicontrolBackgroundColor'))
+        set(hObject,'BackgroundColor',[.9 .9 .9]);
+    end
+
+% --- Button callbacks
+function pushbutton1_Callback(hObject, ~, handles)  % Reset
+    for i = 1:6
+        set(handles.(['slider' num2str(i)]), 'Value', 0);
+    end
+    updateRobotPlot(hObject);
+
+function pushbutton2_Callback(~, ~, ~)  % Placeholder for IK
+    disp('Inverse Kinematics button pressed');
+
+
+% --- Executes on key press with focus on figure1 and none of its controls.
+function figure1_KeyPressFcn(hObject, eventdata, handles)
+% hObject    handle to figure1 (see GCBO)
+% eventdata  structure with the following fields (see MATLAB.UI.FIGURE)
+%	Key: name of the key that was pressed, in lower case
+%	Character: character interpretation of the key(s) that was pressed
+%	Modifier: name(s) of the modifier key(s) (i.e., control, shift) pressed
+% handles    structure with handles and user data (see GUIDATA)
+
+
+% --- Executes on mouse press over figure background.
+function figure1_ButtonDownFcn(hObject, eventdata, handles)
+% hObject    handle to figure1 (see GCBO)
+% eventdata  reserved - to be defined in a future version of MATLAB
+% handles    structure with handles and user data (see GUIDATA)
+
+
+% --- Executes during object creation, after setting all properties.
+function axes1_CreateFcn(hObject, eventdata, handles)
+% hObject    handle to axes1 (see GCBO)
+% eventdata  reserved - to be defined in a future version of MATLAB
+% handles    empty - handles not created until after all CreateFcns called
+
+% Hint: place code in OpeningFcn to populate axes1
+
+
+% --- Executes during object deletion, before destroying properties.
+function slider1_DeleteFcn(hObject, eventdata, handles)
+% hObject    handle to slider1 (see GCBO)
+% eventdata  reserved - to be defined in a future version of MATLAB
+% handles    structure with handles and user data (see GUIDATA)

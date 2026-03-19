@@ -1,0 +1,13 @@
+' ******************************************************************************
+' swxJRNL.swj - journal recorded on 05/13/25 by Fortunate Tete
+' *****************************************************************************
+Dim swApp As Object
+
+Dim Part As Object
+Dim boolstatus As Boolean
+Dim longstatus As Long, longwarnings As Long
+
+Sub main()
+
+Set swApp = Application.SldWorks
+
